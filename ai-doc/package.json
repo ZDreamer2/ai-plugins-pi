@@ -1,6 +1,6 @@
 {
 	"name": "@zdreamer2/pi-plugin-ai-doc",
-	"version": "26.12.8114007",
+	"version": "26.12.14141234",
 	"description": "AiDoc: создание, улучшение и поддержка документации для AI-агентов",
 	"keywords": [
 		"pi-package"
