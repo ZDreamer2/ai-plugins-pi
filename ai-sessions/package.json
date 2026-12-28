@@ -1,0 +1,13 @@
+{
+	"name": "@zdreamer2/pi-plugin-ai-sessions",
+	"version": "26.12.27164101",
+	"description": "Local multi-harness agent session indexing, analytics, and retrospectives",
+	"keywords": [
+		"pi-package"
+	],
+	"pi": {
+		"skills": [
+			"./skills/ai-sessions"
+		]
+	}
+}
