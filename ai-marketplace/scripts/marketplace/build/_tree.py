@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import os
+import re
 from pathlib import Path
 import shutil
 
@@ -87,6 +88,56 @@ def source_entries(
     return tuple(sorted(entries, key=order)), tuple(excluded_inputs), frozenset(hidden)
 
 
+def check_roam_discovery(
+    inventory: SourceInventory, entries: tuple[SourceEntry, ...], published: frozenset[str],
+) -> None:
+    """Roam walks whole installed plugins, stopping at the first SKILL.md per branch."""
+    candidates = {
+        Path(entry.relative): entry.path for entry in entries
+        if not entry.directory and Path(entry.relative).name == "SKILL.md"
+    }
+    for plugin in inventory.plugins:
+        root = Path(plugin.root)
+        expected = {root / skill / "SKILL.md" for skill in plugin.skills}
+        missing = expected.difference(candidates)
+        if missing:
+            raise ValueError(f"Pi Roam skill '{min(missing)}' is missing from the output.")
+        for path, source in candidates.items():
+            if not path.is_relative_to(root):
+                continue
+            relative = path.relative_to(root)
+            if any(part.startswith(".") or part == "node_modules" for part in relative.parts):
+                if path in expected:
+                    raise ValueError(f"Pi Roam cannot discover hidden skill '{path}'.")
+                continue
+            blocker = next((
+                root / parent / "SKILL.md" for parent in relative.parents[1:]
+                if root / parent / "SKILL.md" in candidates
+            ), None)
+            if blocker is not None:
+                if path in expected:
+                    raise ValueError(f"Pi Roam skill '{path}' is hidden by '{blocker}'.")
+                continue
+            if path in expected:
+                continue
+            # Shared workflows can be named SKILL.md without being skills.
+            # Reserve a rendered description field for inventoried entry points.
+            rendered = render_file_result(
+                source.read_bytes().decode("utf-8", "surrogateescape"), path.as_posix(),
+                "pi-roam", inventory, published=published,
+            )
+            if _has_roam_description_field(rendered.content):
+                raise ValueError(f"Unexpected Pi Roam skill '{path}' outside the plugin inventory.")
+
+
+def _has_roam_description_field(content: str) -> bool:
+    # Roam reads top-level lines, not a full YAML mapping. Match its delimiters
+    # even for files that would not pass the normal Pi skill parser.
+    text = content.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    end = text.find("\n---", 3) if text.startswith("---") else -1
+    return end >= 0 and re.search(r"^description:(?:[ \t]|$)", text[4:end], re.MULTILINE) is not None
+
+
 def make_directory(path: Path) -> None:
     """Create normalized directories without following destination symlinks."""
     if path.is_symlink():
@@ -127,6 +178,7 @@ def render_tree(
     report = (
         CodexConstructReport() if host == "codex"
         else PiConstructReport() if host == "pi"
+        else PiConstructReport("Pi Roam") if host == "pi-roam"
         else AgyConstructReport() if host == "agy" else None
     )
     if not dry_run:

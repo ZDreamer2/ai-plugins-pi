@@ -62,11 +62,28 @@ class BuildCliTests(unittest.TestCase):
     def test_help_and_missing_arguments(self) -> None:
         help_result = self.run_cli("--help")
         self.assertEqual(0, help_result.returncode, help_result.stderr)
-        for option in ("--dir", "--output-dir", "--dry-run"):
+        for option in ("--dir", "--output-dir", "--dry-run", "--host"):
             self.assertIn(option, help_result.stdout)
         missing = self.run_cli()
         self.assertNotEqual(0, missing.returncode)
         self.assertIn("--dir", missing.stderr)
+
+    def test_local_host_only_builds_pi_roam(self) -> None:
+        self.write_installer_sources()
+        args = ("--dir", str(self.source), "--host")
+        rejected = self.run_cli(*args, "pi")
+        self.assertEqual(rejected.returncode, 2)
+        self.assertIn("--host", rejected.stderr)
+        output = self.source / "@build"
+        self.assertFalse(output.exists())
+        result = self.run_cli(*args, "pi-roam")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("pi-roam-report.md", result.stdout)
+        self.assertEqual({p.name for p in output.iterdir()}, {"pi-roam", "pi-roam-report.md"})
+        text = (output / "pi-roam/group/demo/skills/run/SKILL.md").read_text()
+        self.assertIn("../../bin/<command>", text)
+        self.assertIn("pi__subagents__tools__spawn", text)
+        self.assertFalse(list(self.plugin.rglob("__pycache__")))
 
     def test_default_build_is_standalone_and_preserves_source(self) -> None:
         before = {p.relative_to(self.source): p.read_bytes() for p in self.source.rglob("*") if p.is_file()}

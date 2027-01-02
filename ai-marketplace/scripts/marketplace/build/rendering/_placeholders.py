@@ -21,6 +21,7 @@ _ARGUMENT_NAMES = {
 _VALUES = {
     "SUBAGENT_TOOL": {
         "claude": "Agent", "codex": "spawn_agent", "pi": "subagent",
+        "pi-roam": "pi__subagents__tools__spawn",
         "agy": "invoke_subagent",
     },
     "FORK": {
@@ -30,6 +31,8 @@ _VALUES = {
                  "(a fork: it inherits the parent session's context)",
         "pi": '`subagent` with `context: "fork"` and `model: "inherit"` '
               "(a fork: it inherits the parent session's context)",
+        "pi-roam": '`pi__subagents__tools__spawn` with `context: "fork"` '
+                   "(a fork: it inherits the parent session's context)",
         "agy": '`invoke_subagent` with `TypeName: "self"` '
                "(pass explicit context and artifact paths; Antigravity subagents start fresh)",
     },
@@ -37,11 +40,15 @@ _VALUES = {
         "claude": "SendMessage", "codex": "followup_task",
         "pi": "`subagent` with `steer` for a running child or `resume` "
               "for a completed child",
+        "pi-roam": "pi__subagents__tools__send",
         "agy": "send_message",
     },
     "QUESTION_TOOL": {
         "claude": "AskUserQuestion", "codex": "request_user_input_async",
         "pi": "ask_user_question",
+        "pi-roam": "pi__things__workspace__ask (asynchronous: returns a receipt immediately, "
+                   "not an answer; asking never authorizes dependent actions — end your turn "
+                   "and wait for the reply)",
         "agy": "ask_question",
     },
 }
@@ -98,19 +105,21 @@ def substitute(
             return marker[1:]
         name, argument = parse(marker, logical_path)
         if name == "SKILL":
-            if host == "pi":
+            if host in ("pi", "pi-roam"):
                 published = pi_skill_for_invocation(inventory, argument)
                 if published is None:
                     fail(marker, logical_path,
                          "does not name a published Pi skill")
-                return "/skill:" + published
+                return ("@" if host == "pi-roam" else "/skill:") + published
             if host == "claude":
                 return "/" + argument
             if host == "agy":
                 skill = argument.split(":", 1)[1] if ":" in argument else argument
                 return "/" + skill
-            qualified = argument if ":" in argument else f"{argument}:{argument}"
-            return "$" + qualified
+            if host == "codex":
+                qualified = argument if ":" in argument else f"{argument}:{argument}"
+                return "$" + qualified
+            raise ValueError(f"Unknown agent tree '{host}'.")
         return _VALUES[name][host]
 
     return MARKER_PATTERN.sub(replace, content)

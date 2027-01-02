@@ -1,6 +1,8 @@
 # Host Rendering for zd-plugins
 
-The build renders shared plugin sources for Claude Code, Codex, Pi and Antigravity (AGY). Use this reference when deciding how content behaves in each host; [authoring syntax](AuthoringSyntax.md) owns the rules for writing it. Development lifecycle and testing procedures belong to the consuming marketplace's guidance.
+The default build renders shared plugin sources for four published hosts: Claude Code, Codex, Pi CLI (`pi`) and Antigravity (AGY). Pi Roam is a local-only target: `--host pi-roam` writes only `pi-roam/` and `pi-roam-report.md`, leaving sibling trees untouched.
+
+Use this reference when deciding how content behaves in each host; [authoring syntax](AuthoringSyntax.md) owns the rules for writing it. Development lifecycle and testing procedures belong to the consuming marketplace's guidance.
 
 ## Generated metadata
 
@@ -12,8 +14,11 @@ The build renders shared plugin sources for Claude Code, Codex, Pi and Antigravi
 | Codex | `.codex-plugin/plugin.json`: `name`, `version`, `description`, `author`, plus `"skills": "./skills/"` when that folder exists | `.agents/plugins/marketplace.json` |
 | Pi | `package.json`: package identity and explicit skill/extension entry points; `.pi-plugin/plugin.json`: resolved name and version for bundled scripts | None; each plugin is an independent package |
 | Antigravity (AGY) | `plugin.json`: `$schema`, `name`, `version`, `description` and filtered `author` (`name`, `email`, `url`) | None; each plugin is self-contained |
+| Pi Roam | `.pi-plugin/plugin.json`: resolved name and version for bundled scripts; no `package.json` | None |
 
-Marketplace branding comes from optional source-root `.marketplace/identity.json`: `name`, `owner`, `description`, `display_name` and `pi_package_prefix`. Claude uses the configured name, owner and description; Codex uses the name and `interface.displayName`; Pi prepends the package prefix to the resolved plugin name. The independent Pi validator reads the same source configuration. Missing configuration preserves zd-plugins defaults; present configuration requires all five fields and is validated before output replacement. See the [maintainer guide](../../@common/docs/Maintaining.md) for accepted values.
+Pi Roam discovers skills directly and skips hidden directories, so the script manifest stays outside skill discovery. The local build skips `.marketplace/identity.json` and `.marketplace/readme.json`.
+
+Published marketplace branding comes from optional source-root `.marketplace/identity.json`: `name`, `owner`, `description`, `display_name` and `pi_package_prefix`. Claude uses the configured name, owner and description; Codex uses the name and `interface.displayName`; Pi prepends the package prefix to the resolved plugin name. The independent Pi validator reads the same source configuration. Missing configuration preserves zd-plugins defaults; present configuration requires all five fields and is validated before output replacement. See the [maintainer guide](../../@common/docs/Maintaining.md) for accepted values.
 
 Automatic plugin versions use the UTC timestamp of the latest Git commit touching the plugin, `@common` or any mounted source directory, including nested mounts. The build formats it as `YY.MM.DDHHMMSS` with each numeric component normalized to an integer string, preserving internal time zeros. Explicit versions are unchanged. Claude installer stamps use fixed-width `YY.MM.DDHHMM` in UTC.
 
@@ -37,7 +42,7 @@ A Pi package with one skill has this shape:
 
 ## Skill frontmatter and identity
 
-| Source field | Claude Code | Codex | Pi | Antigravity (AGY) |
+| Source field | Claude Code | Codex | Pi CLI and Pi Roam | Antigravity (AGY) |
 |--------------|-------------|-------|----|-------------------|
 | `name` | Kept | Kept; invocation uses `$plugin:skill` | Rewritten to the namespaced name below | Kept; invocation uses `/skill` |
 | `description` | Kept | Kept; argument hint appended | Kept unchanged | Kept; argument hint appended |
@@ -48,9 +53,11 @@ A Pi package with one skill has this shape:
 
 Descriptions are the routing signal Codex and Pi use before loading a skill. Codex folds the hint into that signal; Pi does not. Do not hand-write the generated Codex `agents/openai.yaml`: the build fails on a collision.
 
-Pi uses the resolved manifest name as the namespace. A same-named hub skill keeps that name (`crm` -> `/skill:crm`); other skills receive the plugin prefix (`forge` + `load` -> `/skill:forge-load`). A plugin directory name that differs from its manifest name is not an alias.
+Both Pi hosts use the resolved manifest name as the namespace. A same-named hub skill keeps that name (`crm`); other skills receive the plugin prefix (`forge` + `load` -> `forge-load`). Pi CLI invokes `/skill:forge-load`; Pi Roam uses `@forge-load`. A plugin directory name that differs from its manifest name is not an alias.
 
-Before writing any tree, the build rejects invalid, duplicate or overlength Pi skill names. Names use lowercase letters, numbers and single hyphens, with a 64-character limit. It also rejects missing or malformed frontmatter, a source name differing from the skill directory, empty instructions, missing descriptions and descriptions over 1024 characters.
+Pi Roam takes the first match for a skill name. Each build checks the selected Pi host's rendering before writing any tree and rejects invalid, duplicate or overlength Pi skill names. Names use lowercase letters, numbers and single hyphens, with a 64-character limit. It also rejects missing or malformed frontmatter, a source name differing from the skill directory, empty instructions, missing descriptions and descriptions over 1024 characters.
+
+Pi Roam scans the whole plugin and stops at the first `SKILL.md` on each branch, even without a description. The Roam build rejects files that hide an inventoried skill and any reachable `SKILL.md` outside the inventory with a top-level `description` field in its rendered frontmatter. Plain shared workflows can still use the filename `SKILL.md` if they hide no skills.
 
 ## Document and script paths
 
@@ -58,13 +65,13 @@ Claude and Codex load installed caches; project-local Pi loads generated package
 
 The agent reads linked context explicitly when needed and resolves script paths from the containing document to quoted absolute paths, retaining the task's working directory. This supports reuse of sufficient, current context on repeated skill use without depending on source-checkout paths or another plugin's installation.
 
-When a plugin ships executables under `bin/`, Claude Code exposes that directory on `PATH` natively, while Codex and Antigravity (AGY) do not. For Codex and Antigravity, the builder automatically prepends a short command-path instruction to each rendered `SKILL.md` naming the plugin's bundled CLI command prefixes (`<prefix>-*` for hyphenated executables, literal names otherwise) so the agent resolves `../../bin/<command>` relative to `SKILL.md` instead of searching `PATH`. Plugins without `bin/` executables and non-skill Markdown files are unchanged.
+When a plugin ships executables under `bin/`, Claude Code exposes that directory on `PATH` natively, while Codex, Antigravity and Pi Roam do not. For those three hosts, the builder automatically prepends a short command-path instruction to each rendered `SKILL.md` naming the plugin's bundled CLI command prefixes (`<prefix>-*` for hyphenated executables, literal names otherwise) so the agent resolves `../../bin/<command>` relative to `SKILL.md` instead of searching `PATH`. Plugins without `bin/` executables and non-skill Markdown files are unchanged.
 
 ## Agent placeholders
 
 Tools and skill invocations have different host names. These markers own the whole operation or invocation, not just its prefix. The extra `$` keeps the examples literal in this rendered reference:
 
-| Marker shown literally | Claude output | Codex output | Pi output | Antigravity (AGY) output |
+| Marker shown literally | Claude output | Codex output | Pi CLI output | Antigravity (AGY) output |
 |-----------------------|---------------|--------------|-----------|--------------------------|
 | `${AGENT_SUBAGENT_TOOL}` | `Agent` | `spawn_agent` | `subagent` | `invoke_subagent` |
 | `${AGENT_FORK}` | the Agent tool with `subagent_type: fork` | `spawn_agent` with `fork_turns: "all"` | `subagent` with `context: "fork"` and `model: "inherit"` | `invoke_subagent` with `TypeName: "self"` (fresh context) |
@@ -72,6 +79,17 @@ Tools and skill invocations have different host names. These markers own the who
 | `${AGENT_QUESTION_TOOL}` | `AskUserQuestion` | `request_user_input_async` | `ask_user_question` | `ask_question` |
 | `${AGENT_SKILL(example)}` | `/example` | `$example:example` | `/skill:example` | `/example` |
 | `${AGENT_SKILL(example:run)}` | `/example:run` | `$example:run` | `/skill:example-run` | `/run` |
+
+Pi Roam renders the same markers as follows:
+
+| Marker shown literally | Pi Roam output |
+|---|---|
+| `${AGENT_SUBAGENT_TOOL}` | `pi__subagents__tools__spawn` (fresh context by default) |
+| `${AGENT_FORK}` | `pi__subagents__tools__spawn` with `context: "fork"`; omitting `model` inherits the parent model |
+| `${AGENT_SUBAGENT_FOLLOWUP_TOOL}` | `pi__subagents__tools__send` |
+| `${AGENT_QUESTION_TOOL}` | `pi__things__workspace__ask` with a reminder to end the turn and wait for the reply |
+| `${AGENT_SKILL(example)}` | `@example` |
+| `${AGENT_SKILL(example:run)}` | `@example-run` |
 
 The fork marker also renders a gloss explaining inherited parent context. It owns a whole phrase because hosts express the fork through different arguments; substituting a tool name alone would not specify the operation.
 
@@ -83,7 +101,7 @@ Agent placeholders are resolved after Markdown composition, including in text in
 
 Markdown uses native Jinja includes and conditionals by default. The build strips build-only frontmatter and renders the body for the selected host. `build-template: false` leaves the document's Jinja syntax literal; it does not disable agent placeholders or host conversion. See the [authoring syntax](AuthoringSyntax.md#markdown-templates) for source rules.
 
-All four hosts receive a mounted folder's files at the consuming path. The build evaluates Markdown with that path's variables and `build.host`; using an undefined variable fails rendering. The `.marketplace-build.yml` files stay in source. Pi preflight checks mounted skills under the consuming plugin, and Pi validation rejects published build configs.
+All hosts receive a mounted folder's files at the consuming path. The build evaluates Markdown with that path's variables and `build.host`; using an undefined variable fails rendering. The `.marketplace-build.yml` files stay in source. Pi preflight checks mounted skills under the consuming plugin, and Pi validation rejects published build configs.
 
 The loader resolves each include relative to the declaring file's logical path and rebases static Markdown links from each fragment directly to the final output. Including a file does not add it to the distribution. An external fragment's relative targets are checked against the files the consuming plugin publishes.
 
@@ -91,15 +109,21 @@ The loader resolves each include relative to the declaring file's logical path a
 
 Hook configuration retains `${CLAUDE_PLUGIN_ROOT}` literally: the host supplies the installed plugin root when executing the hook. Configuration files are copied without Markdown rendering. Host variables belong where the host expands them, rather than in document references or agent-executed commands.
 
-Claude skill text can use `$ARGUMENTS` for invocation arguments, `$ARGUMENTS[N]` or `$N` for indexed arguments, and `${CLAUDE_SESSION_ID}` for the session identifier. Codex and Pi do not substitute these values in skill text. Pi does not emulate `${CLAUDE_PLUGIN_ROOT}`. Host-specific MCP naming and configuration belong to the target integration rather than the generic skill format.
+Pi Roam looks for project `.pi/skills` only in the session's working folder, not in its ancestors. Skills with `disable-model-invocation: true` stay out of the model's available skills but remain accessible by explicit `@` mention.
+
+Pi Roam questions are asynchronous. `pi__things__workspace__ask` immediately returns a receipt, not an answer or authorization. The agent ends its turn and waits for the user's reply before taking any action that depends on it.
+
+Claude skill text can use `$ARGUMENTS` for invocation arguments, `$ARGUMENTS[N]` or `$N` for indexed arguments, and `${CLAUDE_SESSION_ID}` for the session identifier. Codex and both Pi hosts leave these values literal in skill text. Neither Pi host expands `${CLAUDE_*}` variables such as `${CLAUDE_PLUGIN_ROOT}`. Host-specific MCP naming and configuration belong to the target integration rather than the generic skill format.
 
 ## Construct reports
 
-The build writes `codex-report.md`, `pi-report.md` and `agy-report.md` beside the generated trees. They list constructs left literal, grouped by plugin or shared origin, with file and line:
+The default build writes `codex-report.md`, `pi-report.md` and `agy-report.md` beside the generated trees. They list constructs left literal, grouped by plugin or shared origin, with file and line:
 
 - Codex: host variables, tool names, skill invocation wording, `AI_DOC_PLUGIN` references and dropped frontmatter.
 - Pi: host-specific invocations, tools, variables and roots, and cross-plugin references.
 - Antigravity (AGY): host variables, non-AGY tool names, qualified cross-host skill invocations, `AI_DOC_PLUGIN` references and dropped frontmatter.
+
+The local `pi-roam-report.md` uses the same lexical scan (`scan_pi`) as Pi CLI. It flags constructs such as source-style slash commands and Claude or Codex tools, but does not reliably detect leftover Pi CLI syntax such as `/skill:example` or `ask_user_question`.
 
 Reports scan skills, supporting documents, examples and meta documents. Their lexical finding counts are not counts of broken skills: they are adaptation backlogs, not build gates. Reports remain outside published build repositories; CI keeps them in the pipeline artifact.
 

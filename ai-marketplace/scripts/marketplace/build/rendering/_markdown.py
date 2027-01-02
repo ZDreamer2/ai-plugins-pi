@@ -53,12 +53,15 @@ def _render_owned_file_result(
                 bin_commands=plugin.bin_commands if plugin is not None else (),
             )
         result.findings.extend(scan_codex(result.content, inventory))
-    elif host == "pi":
+    elif host in ("pi", "pi-roam"):
         if plugin is not None:
             relative = logical_path if root == "." else logical_path[len(root) + 1:]
             parent, _, basename = relative.rpartition("/")
             if basename == "SKILL.md" and parent in plugin.skills:
-                result = render_pi_skill(shared, relative, plugin)
+                result = render_pi_skill(
+                    shared, relative, plugin,
+                    bin_commands=plugin.bin_commands if host == "pi-roam" else (),
+                )
         result.findings.extend(scan_pi(result.content, inventory))
     elif host == "agy":
         relative = (
@@ -87,7 +90,7 @@ def _render_markdown(
     content: str, logical_path: str, host: str, inventory: SourceInventory,
     root: str | None, published: frozenset[str] | None = None,
 ) -> str:
-    if host not in ("claude", "codex", "pi", "agy"):
+    if host not in ("claude", "codex", "pi", "pi-roam", "agy"):
         raise ValueError(f"Unknown agent tree '{host}'.")
     header, body, templated = source_frontmatter(content, logical_path)
     reject_legacy_includes(header + body, logical_path)

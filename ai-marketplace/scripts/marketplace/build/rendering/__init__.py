@@ -30,11 +30,13 @@ the same representation; Jinja templates use LF output. Metadata consumes identi
 already resolved by the caller and returns independent mutable mappings.
 Codex reduces skill frontmatter and reports unsupported constructs. Pi strictly
 validates and reduces inventoried skills; its lexical findings remain report-only.
-preflight_pi checks all names before reading and rendering every source skill
+The pi-roam host shares Pi validation and scanning, with native @mentions,
+tool names and bundled bin/ guidance. preflight_pi(host="pi" or "pi-roam")
+checks all names before reading and rendering every source skill
 under its inventoried consuming owner, without Git resolution or writes. Ordinary
-file rendering uses the nearest manifest owner. The builder must resolve identity and perform
-manifest/description checks before invoking preflight. Pi metadata describes
-independent packages and script identity; no root registry is generated.
+file rendering uses the nearest manifest owner. Publication checks descriptions
+before preflight and generates independent Pi packages. Both Pi hosts use
+pi_plugin_metadata for script identity; neither generates a root registry.
 Catalog metadata and pi_package_metadata accept an optional MarketplaceIdentity
 from marketplace.source.read_marketplace_identity(source_dir). Omission preserves
 zd-plugins defaults; the builder loads configuration once before output mutation.

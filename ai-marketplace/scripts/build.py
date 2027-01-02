@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build standalone Claude Code, Codex, Pi and Antigravity marketplace distributions."""
+"""Build Claude Code, Codex, Pi and Antigravity distributions or a local host tree."""
 
 import argparse
 import sys
 
 sys.dont_write_bytecode = True
 
-from marketplace.build import build
+from marketplace.build import LOCAL_HOSTS, build
 
 
 def main() -> int:
@@ -14,9 +14,10 @@ def main() -> int:
     parser.add_argument("--dir", required=True, help="Source marketplace directory")
     parser.add_argument("--output-dir", help="Output directory (default: <dir>/@build)")
     parser.add_argument("--dry-run", action="store_true", help="Render and check without writing output")
+    parser.add_argument("--host", choices=LOCAL_HOSTS, help="Build only this local host")
     args = parser.parse_args()
     try:
-        result = build(args.dir, args.output_dir, args.dry_run)
+        result = build(args.dir, args.output_dir, args.dry_run, host=args.host)
     except (OSError, ValueError, TypeError) as error:
         print(f"Build failed: {error}", file=sys.stderr)
         return 1

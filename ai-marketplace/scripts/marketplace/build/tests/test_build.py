@@ -497,6 +497,128 @@ class BuildTests(unittest.TestCase):
             path.write_bytes(content)
             path.chmod(0o700 if name.endswith(".sh") else 0o600)
 
+    def test_pi_roam_isolated_tree_and_dry_run(self) -> None:
+        self.plugin("dev/main")
+        self.write("dev/main/skills/main/SKILL.md", skill("main", "Use ${AGENT_SKILL(main:run)}."))
+        self.write("dev/main/skills/run/SKILL.md", (
+            "---\nname: run\ndescription: Run\ndisable-model-invocation: true\n---\nRun.\n"
+        ))
+        self.write("dev/main/bin/tool", "#!/bin/sh\n", 0o755)
+        self.write("@common/docs/shared.md", "${AGENT_SKILL(main)} $ARGUMENTS\n")
+        (self.source / "dev/main/@common").symlink_to("../../@common")
+        self.installer_sources(self.source / "@common/@setup-sources")
+        self.write("README.md", "Source {{ build.host }}\n")
+        self.write(".marketplace/readme.json", json.dumps({
+            "marketplace": "Demo", "source_url": "https://example.org/source",
+            "installation": dict.fromkeys(HOSTS, "Install here."),
+        }))
+        self.write(".marketplace/identity.json", json.dumps({
+            "name": "demo", "owner": "Example", "description": "Demo marketplace",
+            "display_name": "Demo", "pi_package_prefix": "@example/pi-plugin-",
+        }))
+        output = self.seed_output()
+        before = snapshot(output)
+        preview = build(self.source, host="pi-roam", dry_run=True, now=NOW)
+        self.assertEqual(snapshot(output), before)
+        self.assertEqual(build(self.source, host="pi-roam", now=NOW), preview)
+        self.assertEqual(preview.installers, {})
+        tree, = preview.trees
+        self.assertEqual(tree.host, "pi-roam")
+        self.assertEqual(tree.generated_files, ())
+        self.assertEqual(tree.metadata, {"dev/main/.pi-plugin/plugin.json": "1.2.3"})
+        root = output / tree.host
+        plugin = root / "dev/main"
+        self.assertEqual(json.loads((plugin / ".pi-plugin/plugin.json").read_text()),
+                         {"name": "main", "version": "1.2.3"})
+        self.assertFalse((plugin / "package.json").exists())
+        self.assertFalse((plugin / "plugin.json").exists())
+        self.assertEqual((root / "README.md").read_text(), "Source pi-roam\n")
+        self.assertIn("Use @main-run.", (plugin / "skills/main/SKILL.md").read_text())
+        secondary = (plugin / "skills/run/SKILL.md").read_text()
+        self.assertIn("name: main-run\n", secondary)
+        self.assertIn("disable-model-invocation: true", secondary)
+        self.assertIn("../../bin/<command>", secondary)
+        self.assertTrue(os.access(plugin / "bin/tool", os.X_OK))
+        self.assertEqual((plugin / "@common/docs/shared.md").read_text(), "@main $ARGUMENTS\n")
+        self.assertEqual((output / "pi-roam-report.md").read_text(), tree.report_text)
+        self.assertIn("Pi Roam tree", tree.report_text)
+        self.assertIn("@common/docs/shared.md:1 — $ARGUMENTS", tree.report_text)
+        siblings = snapshot(output, root)
+        del siblings["pi-roam-report.md"]
+        self.assertEqual(siblings, before)
+
+    def test_pi_roam_ignores_publication_configs_but_preflights_its_own_skills(self) -> None:
+        self.plugin()
+        for name in ("identity", "readme"):
+            self.write(f".marketplace/{name}.json", "{invalid")
+        self.write("main/skills/run/SKILL.md", skill())
+        output = build(self.source, host="pi-roam").output_dir
+        before = snapshot(output)
+        self.write("main/skills/run/SKILL.md", skill(body=(
+            "{% if build.host == 'pi-roam' %}${AGENT_SKILL(missing)}{% endif %}Run."
+        )))
+        with self.assertRaisesRegex(ValueError, "published Pi skill"):
+            build(self.source, host="pi-roam")
+        self.assertEqual(snapshot(output), before)
+
+    def test_only_local_hosts_can_be_selected_before_source_lookup(self) -> None:
+        for host in ("unknown", *HOSTS):
+            with self.subTest(host=host), self.assertRaisesRegex(ValueError, "Unsupported local host"):
+                build(self.base / "missing", host=host)
+
+    def test_pi_roam_protects_unused_publication_inputs(self) -> None:
+        self.plugin()
+        self.write("@build/pi-roam/saved", "keep")
+        self.write("@build/pi-roam-report.md", "keep")
+        for name in (".marketplace/readme.json", ".marketplace/identity.json",
+                     "@common/@setup-sources/setup.py"):
+            link = self.source / name
+            link.parent.mkdir(parents=True, exist_ok=True)
+            for target in ("pi-roam/saved", "pi-roam-report.md"):
+                link.symlink_to(self.source / "@build" / target)
+                before = snapshot(self.source)
+                for dry_run in (True, False):
+                    with self.subTest(name=name, target=target, dry_run=dry_run):
+                        with self.assertRaisesRegex(ValueError, "overlaps source input"):
+                            build(self.source, host="pi-roam", dry_run=dry_run)
+                        self.assertEqual(snapshot(self.source), before)
+                link.unlink()
+
+    def test_pi_roam_protects_intermediate_output_links(self) -> None:
+        self.plugin()
+        self.write("external.json", "{}")
+        link = self.source / ".marketplace/identity.json"
+        link.parent.mkdir()
+        for name in ("pi-roam-report.md", "pi-roam/alias"):
+            alias = self.source / "@build" / name
+            alias.parent.mkdir(parents=True, exist_ok=True)
+            alias.symlink_to(self.source / "external.json")
+            link.symlink_to("../@build/" + name)
+            before = snapshot(self.source)
+            for dry_run in (True, False):
+                with self.subTest(name=name, dry_run=dry_run):
+                    with self.assertRaisesRegex(ValueError, "overlaps source input.*identity.json"):
+                        build(self.source, host="pi-roam", dry_run=dry_run)
+                    self.assertEqual(snapshot(self.source), before)
+            link.unlink()
+
+    def test_pi_roam_rejects_unexpected_and_shadowed_skills_before_replacement(self) -> None:
+        self.plugin()
+        self.write("main/skills/run/SKILL.md", skill())
+        self.write("main/skills/run/examples/SKILL.md", skill("main-run"))
+        self.write("main/docs/workflow/SKILL.md", "# Supporting instructions")
+        output = build(self.source, host="pi-roam").output_dir
+        before = snapshot(output)
+        for path, content in (("main/docs/SKILL.md", skill("main-run")),
+                              ("main/SKILL.md", "# Not a skill")):
+            self.write(path, content)
+            for dry_run in (True, False):
+                with self.subTest(path=path, dry_run=dry_run):
+                    with self.assertRaisesRegex(ValueError, f"Pi Roam.*{path}"):
+                        build(self.source, host="pi-roam", dry_run=dry_run)
+                    self.assertEqual(snapshot(output), before)
+            (self.source / path).unlink()
+
     def test_complete_outputs_metadata_reports_counts_and_source_immutability(self) -> None:
         self.plugin("folder", (
             "name: actual\nversion: 7.8.9\ndescription: 'Описание / plugin'\n"

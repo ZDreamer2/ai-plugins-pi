@@ -11,6 +11,7 @@ from marketplace.source import (
     resolve_folder, source_skill_name,
 )
 
+from ._bin_paths import prepend_bin_guidance
 from ._result import FileRendering
 
 _PHP_TRIM = b" \t\n\r\0\v"
@@ -64,6 +65,7 @@ def _description_length(value: str | bytes) -> int:
 
 def render_pi_skill(
     content: str, path_in_plugin: str, plugin: SourcePlugin,
+    *, bin_commands: tuple[str, ...] = (),
 ) -> FileRendering:
     path = plugin.root + "/" + path_in_plugin
     close = content.find("\n---\n", 3) if content.startswith("---\n") else -1
@@ -102,15 +104,19 @@ def render_pi_skill(
     if _description_length(description) > 1024:
         _fail(path, "has a description longer than 1024 characters")
     rendered.update((key, data[key]) for key in _SUPPORTED_KEYS if key in data)
+    if bin_commands:
+        body = prepend_bin_guidance(body, bin_commands)
     return FileRendering(
         "---\n" + dump_yaml(rendered, inline=4, indent=2) + "---\n" + body,
     )
 
 
 def preflight_pi(
-    inventory: SourceInventory, *, published: frozenset[str] | None = None,
+    inventory: SourceInventory, *, host: str = "pi", published: frozenset[str] | None = None,
 ) -> None:
     """Validate all names before reading and fully rendering skills in order."""
+    if host not in ("pi", "pi-roam"):
+        raise ValueError(f"Unsupported Pi host '{host}'.")
     seen: dict[str, str] = {}
     for plugin in inventory.plugins:
         for skill_dir in plugin.skills:
@@ -145,4 +151,4 @@ def preflight_pi(
             content = (folder / "SKILL.md").read_bytes().decode(
                 "utf-8", "surrogateescape",
             )
-            _render_owned_file_result(content, path, "pi", inventory, plugin.root, published)
+            _render_owned_file_result(content, path, host, inventory, plugin.root, published)

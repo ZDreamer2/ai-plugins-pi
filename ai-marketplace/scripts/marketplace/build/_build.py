@@ -1,4 +1,4 @@
-"""Compose source preflight, four host trees, metadata and installer bundles."""
+"""Build published distributions or an isolated local host tree."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -16,13 +16,17 @@ from marketplace.source import (
 
 from ._installers import build_installers
 from ._readme import distribution_readmes
-from ._tree import render_tree, source_entries, write_bytes
+from ._tree import check_roam_discovery, render_tree, source_entries, write_bytes
 from .rendering import (
     agy_plugin_metadata,
     claude_marketplace_metadata, claude_plugin_metadata,
     codex_marketplace_metadata, codex_plugin_metadata,
     pi_package_metadata, pi_plugin_metadata, preflight_pi,
 )
+
+
+PUBLISHED_HOSTS = ("claude", "codex", "pi", "agy")
+LOCAL_HOSTS = ("pi-roam",)
 
 
 @dataclass(frozen=True)
@@ -106,50 +110,72 @@ def _json(value: Any, level: int = 0) -> str:
     )
 
 
+def _overlaps_output(path: Path, trees: tuple[Path, ...], files: set[Path]) -> bool:
+    # Resolving only the final target misses links that tree replacement or a
+    # report write would unlink. Check each hop, including directory aliases.
+    pending = list(reversed(path.parts))
+    current = Path()
+    hops = 0
+    while pending:
+        part = pending.pop()
+        if part == "..":
+            current = current.parent
+            continue
+        current /= part
+        if current in trees or current in files:
+            return True
+        if current.is_symlink():
+            hops += 1
+            if hops > 40:
+                raise ValueError(f"Too many symlinks in source input '{path}'.")
+            pending.extend(reversed(current.readlink().parts))
+            current = current.parent
+    return False
+
+
 def build(
     source_dir: str | Path, output_dir: str | Path | None = None,
-    dry_run: bool = False, *, now: datetime | None = None,
+    dry_run: bool = False, *, now: datetime | None = None, host: str | None = None,
 ) -> BuildResult:
+    if host is not None and host not in LOCAL_HOSTS:
+        raise ValueError(f"Unsupported local host '{host}'.")
+    publishing = host is None
+    hosts = PUBLISHED_HOSTS if publishing else (host,)
     source = Path(source_dir).resolve(strict=True)
     if not source.is_dir():
         raise ValueError(f"Source marketplace '{source}' must be a directory.")
     output = (
         Path(output_dir) if output_dir is not None else source / "@build"
     ).resolve()
-    hosts = ("claude", "codex", "pi", "agy")
     trees = tuple(output / host for host in hosts)
     if output == source or any(
         tree == source or tree in source.parents for tree in trees
     ):
         raise ValueError(f"Output '{output}' overlaps source input '{source}'.")
-    identity = read_marketplace_identity(source)
+    if publishing:
+        identity = read_marketplace_identity(source)
     inventory = resolve_identity(
         discover_source(source, excluded_dirs=(output,)), now=now,
     )
-    # Description validation is inventory-wide and precedes Pi name/content preflight.
-    codex_manifests = [
-        codex_plugin_metadata(plugin) for plugin in inventory.plugins
-    ]
-    agy_manifests = [
-        agy_plugin_metadata(plugin) for plugin in inventory.plugins
-    ]
+    if publishing:
+        # Description validation precedes Pi name/content preflight.
+        codex_manifests = [codex_plugin_metadata(p) for p in inventory.plugins]
+        agy_manifests = [agy_plugin_metadata(p) for p in inventory.plugins]
     entries, excluded_inputs, hidden = (
         source_entries(source, output) if inventory.plugins else ((), (), frozenset())
     )
     published = frozenset(entry.relative for entry in entries if not entry.directory)
-    preflight_pi(inventory, published=published)
-    pi_manifests = [
-        pi_package_metadata(plugin, identity) for plugin in inventory.plugins
-    ]
-    readmes = distribution_readmes(source)
+    preflight_pi(inventory, host=host or "pi", published=published)
+    if host == "pi-roam":
+        check_roam_discovery(inventory, entries, published)
+    readmes = {}
+    if publishing:
+        pi_manifests = [pi_package_metadata(p, identity) for p in inventory.plugins]
+        readmes = distribution_readmes(source)
     results: list[TreeResult] = []
     # Read-only inputs excluded from copying still need protection from writes.
     inputs = [entry.path for entry in entries] + list(excluded_inputs)
-    if readmes:
-        inputs.append(source / ".marketplace/readme.json")
-    identity_path = source / ".marketplace/identity.json"
-    if identity_path.exists():
-        inputs.append(identity_path)
+    inputs.extend(source / ".marketplace" / name for name in ("readme.json", "identity.json"))
     for plugin in inventory.plugins:
         inputs.append(plugin.directory / "ai-plugin.yml")
         for skill in plugin.skills:
@@ -159,20 +185,18 @@ def build(
     inputs.extend(installer_source / name for name in (
         "install.sh", "install.ps1", "setup.py", "status-line.py", "settings.json",
     ))
-    written_files = {
-        output / "claude/@setup/install.sh", output / "claude/@setup/install.ps1",
-    }
+    written_files = set()
+    if publishing:
+        written_files.update((
+            output / "claude/@setup/install.sh", output / "claude/@setup/install.ps1",
+        ))
     if inventory.plugins:
         written_files.update(
-            output / f"{host}-report.md" for host in ("codex", "pi", "agy")
+            output / f"{host}-report.md" for host in hosts if host != "claude"
         )
+    replaced_trees = trees if inventory.plugins else ()
     for path in inputs:
-        origin = path.resolve()
-        tree_overlap = inventory.plugins and any(
-            not tree.is_symlink() and (origin == tree or tree in origin.parents)
-            for tree in trees
-        )
-        if tree_overlap or origin in written_files:
+        if _overlaps_output(path, replaced_trees, written_files):
             raise ValueError(f"Output '{output}' overlaps source input '{path}'.")
     if inventory.plugins:
         for host, tree in zip(hosts, trees):
@@ -199,9 +223,9 @@ def build(
                 elif host == "agy":
                     emit(prefix + "plugin.json",
                          agy_manifests[index], version)
-                else:
-                    emit(prefix + "package.json",
-                         pi_manifests[index], version)
+                elif host in ("pi", "pi-roam"):
+                    if host == "pi":
+                        emit(prefix + "package.json", pi_manifests[index], version)
                     emit(prefix + ".pi-plugin/plugin.json",
                          pi_plugin_metadata(plugin), version)
             if host == "claude":
@@ -222,6 +246,6 @@ def build(
                 report.total() if report is not None else None,
             ))
     installers = build_installers(
-        source / "@common/@setup-sources", output / "claude/@setup", dry_run, now,
-    )
+        installer_source, output / "claude/@setup", dry_run, now,
+    ) if publishing else {}
     return BuildResult(source, output, len(inventory.plugins), tuple(results), installers)

@@ -58,7 +58,7 @@ class BinPathsTests(unittest.TestCase):
         self.assertTrue(empty_body.endswith(".\n"))
         self.assertNotIn("\n\n", empty_body)
 
-    def test_host_injection_applies_only_to_codex_and_agy_skills_with_bin(self) -> None:
+    def test_host_injection_applies_only_to_skills_with_bin_without_path_injection(self) -> None:
         self.write("with-bin/ai-plugin.yml", "name: forge\nversion: 1.0.0\ndescription: Forge\n")
         self.write("with-bin/bin/forge-commit", "#!/bin/sh\n", executable=True)
         self.write("with-bin/bin/forge-push", "#!/bin/sh\n", executable=True)
@@ -75,7 +75,7 @@ class BinPathsTests(unittest.TestCase):
 
         source = discover_source(self.root)
 
-        for host in ("codex", "agy"):
+        for host in ("codex", "agy", "pi-roam"):
             with self.subTest(host=host):
                 result = render_file_result(
                     skill_text, "with-bin/skills/forge/SKILL.md", host, source,

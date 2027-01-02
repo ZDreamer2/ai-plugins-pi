@@ -37,6 +37,9 @@ def pi_finding(category: PiConstruct, line: int, text: str) -> PiConstructFindin
 
 
 class ReportTests(unittest.TestCase):
+    def test_pi_roam_report_labels(self) -> None:
+        self.assertEqual(PiConstructReport("Pi Roam").render(), _PI_HEADER.replace("Pi", "Pi Roam"))
+
     def test_exact_report_snapshot_and_summary_order(self) -> None:
         report = CodexConstructReport()
         report.add("README.md", None, [finding(CodexConstruct.SKILL_INVOCATION, 2, "/deep")])
