@@ -27,6 +27,12 @@ Create or improve an AiDoc using its AiDocFormatDoc and, when present, its AiDoc
 
 Follow the [AiDoc creation workflow](../../workflows/build/do.md)
 
+### Review
+
+Critically review AiDocs or metas without editing.
+
+Follow the [documentation review workflow](../../workflows/review/do.md)
+
 ### Refine
 
 Improve wording and consistency of user edits using the git diff, preserving intent.

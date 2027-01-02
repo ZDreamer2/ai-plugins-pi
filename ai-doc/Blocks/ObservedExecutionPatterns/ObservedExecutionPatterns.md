@@ -29,7 +29,7 @@ Use present tense for recurring patterns as current execution tendencies, and im
 
 AiDoc builds tend to carry too much gathered context into the first draft. Individually correct caveats, generic good practice and exhaustive detail accumulate, making the draft appear complete and defensible. Format, meta and reference checks can miss the weak fit for the intended reader.
 
-The final review can then be glossed over: the agent loads [on-build-done.md](workflows/on-build-done.md) but finishes without applying its criteria to concrete passages, leaving the draft substantively unchanged.
+The final review can then be glossed over: the agent loads [AiDocSmells.md](../review/AiDocSmells.md) but finishes without applying its criteria to concrete passages, leaving the draft substantively unchanged.
 
 Treat the first draft as provisional. Reconsider its overall usefulness to the intended reader, and execute the final review against the actual document rather than merely loading or reading its criteria.
 ```

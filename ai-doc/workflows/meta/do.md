@@ -15,9 +15,11 @@ Create or improve an AiDocMetaDoc with the additional context needed to create o
 
 ## Observed Execution Patterns
 
-First drafts of metas consistently drift into repeating the target: copying existing contents, dialogue decisions or facts from linked sources into the meta as if they were constraints. Because each bullet is factually accurate, a routine reread tends to approve the draft as complete and defensible.
+Under completion momentum, agents glide past unresolved boundary choices - especially when the target does not exist yet - and bake unverified assumptions into the meta.
 
-Treat the first draft as provisional. Before running mechanical checks, interrogate each passage as suspected repetition rather than verifying that it sounds useful.
+First drafts also consistently drift into repeating the target, stating implementation or file-organization mechanics as goals, or recording dialogue decisions as constraints. Because each bullet is factually accurate, an in-session reread tends to approve the draft as complete and defensible.
+
+Surface consequential boundary choices before drafting, treat the first draft as provisional, and rely on the fresh-context review to challenge what sounds defensible from inside the session.
 
 ## Workflow
 
@@ -61,7 +63,7 @@ Apply the [meta's content boundary](../../Formats/MetaDoc/AiDocMetaDoc.format.md
 - Reference existing authorities for domain knowledge and mechanics.
 - Leave the actual content, including workflow steps, to the target. Include overlap only when it helps explain the context, not to retain every decision from the dialogue.
 
-Ask when an unresolved choice materially affects the target's purpose, scope or constraints and cannot be settled from the available context. Continue independent work while that question is pending.
+Before writing, check for unresolved choices that materially affect the target's purpose, scope, caller contracts, or boundaries with neighboring documents - especially when the target is absent or empty. Surface concrete questions with proposed defaults (consider ask_user_question for structured choices) rather than silently assuming; skip trivial, document-level, or already-settled details.
 
 ### Step 3: Write the meta
 
@@ -69,16 +71,23 @@ Create or revise the meta as a complement to the target, giving its author the c
 
 When adding a meta to a format-only target, record its format in the meta and remove the target's `edit-only-context` property, preserving other frontmatter fields.
 
-### Step 4: Review and prune
+### Step 4: Review and revise
 
-Reread the resulting meta after writing it; for an existing target, consider the two documents together.
+Run a fresh-context review of the written meta via subagent:
 
-- Challenge each passage, especially in the goals and principles section, against the [goals and principles criterion](../../Formats/MetaDoc/AiDocMetaDoc.format.md#aidocnamemd-goals-and-principles-section): does it give future editors context they would otherwise lose, or repeat what belongs in the target, its format or a required source? An absent target is not a reason to store its prospective contents here.
-- Rewrite content-repeating passages into the underlying intent they protect, or remove passages whose only purpose is to retain document-level decisions.
-- Check that recorded constraints agree with the referenced contracts, apply the [shared editorial criteria](../build/workflows/on-build-done.md) to concrete passages, and reread any revised passages.
+```text
+/skill:ai-doc review meta {target-doc-path}
+
+User messages and session context:
+{user-messages-and-session-context}
+```
+
+Include all user messages relevant to this document (verbatim or closely preserved) plus sufficient overall session context for the reviewer to reason about the meta when user messages alone do not convey it. Leave out your working trail and rationalizations for how you wrote it.
+
+You own the meta. Treat the returned report as an advisory opinion, not binding orders: weigh each finding in good faith against broader user intent and surrounding context, apply justified revisions, and decline disproportionate or unjustified ones. Default to one pass; if revisions are substantial or subtle enough to warrant another look, follow up with the same reviewer via `subagent` with `steer` for a running child or `resume` for a completed child.
 
 ### Step 5: Validate
 
 Run `python3 "<this-workflow-dir>/../../scripts/check_doc" <meta-doc-path>` from the task's working directory and review findings for relevance to the current edit.
 
-Check the [format's validation rules](../../Formats/MetaDoc/AiDocMetaDoc.format.md#validation-rules) and resolve any references outside the helper's inline-link scope. Required source references should resolve to available context.
+Resolve any references outside the helper's inline-link scope so required source references point to available context.

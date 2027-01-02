@@ -49,28 +49,26 @@ Revise the target and directly affected documentation according to the assessmen
 When satellite extraction is justified, treat the main document, satellites and
 metas as one editing family:
 
-- Create each satellite's meta through the [meta creation workflow](../meta/do.md), unless the user requests satellites without metas.
-- Then create the satellites through the [AiDoc creation workflow](../build/do.md).
+- Create each satellite through the [AiDoc creation workflow](../build/do.md), which establishes its companion meta first.
 - Transfer the detail and adjust the main document's explanation and links. Retain the compact local explanation its reader needs; useful overlap with fuller satellite detail is acceptable.
 
-Nested workflows reuse shared context and gather only what is missing. When
-invoking builds, defer their [final documentation review](../build/workflows/on-build-done.md)
-to this workflow's family-wide editorial review; retain target-specific purpose,
-meta and format checks. Align directly affected metas and references with the
-resulting documentation.
+Nested workflows reuse shared context and gather only what is missing. When invoking builds, defer their fresh-context doc review to this workflow's family-wide review in Step 4. Align directly affected metas and references with the resulting documentation.
 
-### Step 4: Validate and report
+### Step 4: Review, validate and report
 
-Reread the resulting main document, satellites and affected metas.
+When changes were made, run a family-wide fresh-context review across the main document and any created or revised satellites via subagent:
 
-Run `python3 "<this-workflow-dir>/../../scripts/check_doc" <main-doc> [<satellite> ...] [<meta> ...]` from the task's working directory, explicitly listing each edited Markdown document for full validation. Review findings for relevance rather than treating unrelated pre-existing issues as required compaction work.
+```text
+/skill:ai-doc review {main-doc-path} [{satellite-path} ...]
 
-Check:
+User messages and session context:
+{user-messages-and-session-context}
+```
 
-- Individual validity: each document satisfies its purpose and format, plus its meta when present; its essential meaning survives.
-- Family usefulness: the main document remains useful at its intended altitude, summaries and details agree, and changes improve combined reading and navigation effort under the usefulness guidance.
-- Reference integrity: references across the main document, satellites and metas resolve.
+Include relevant user messages and surrounding compaction context; leave out your working trail and rationalizations for how you wrote it.
 
-Apply the [shared editorial criteria](../build/workflows/on-build-done.md), then resolve findings and reread revised passages.
+You own the documentation set. Treat returned findings as advisory opinion, not binding orders: weigh each finding in good faith against each document's purpose, meta, format, and [documentation usefulness guidance](../../Theory/docs-usefulness.md), apply justified revisions, and decline disproportionate or unjustified ones. Update affected companion metas if revisions leave them out of sync. Default to one pass; if revisions are substantial or subtle enough to warrant another look, follow up with the same reviewer via `subagent` with `steer` for a running child or `resume` for a completed child.
+
+Run `python3 "<this-workflow-dir>/../../scripts/check_doc" <main-doc> [<satellite> ...] [<meta> ...]` from the task's working directory, explicitly listing each edited Markdown document for full validation. Review findings for relevance rather than treating unrelated pre-existing issues as required compaction work, and verify any references outside the helper's inline-link scope.
 
 Briefly report meaningful cuts or extractions, including satellite paths and unresolved concerns. If the document remains unchanged, explain why.

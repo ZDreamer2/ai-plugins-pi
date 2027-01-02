@@ -8,7 +8,7 @@ The framework uses three document layers:
 
 **AiDocFormatDoc** (`.format.md`) — Format blueprints. Defines HOW to write a type of document: template, structure rules, validation. Formats already exist for common types — you rarely need to create new ones.
 
-**AiDocMetaDoc** (`.ai-doc-meta/<name>.meta.md`) — Additional authoring context: purpose, constraints, required reading, and usage patterns. Optional when the format and task provide enough context.
+**AiDocMetaDoc** (`.ai-doc-meta/<name>.meta.md`) — Additional authoring context: purpose, constraints, required reading, and usage patterns. Created automatically by `build` when missing (targets already using `edit-only-context` keep their setup).
 
 **AiDoc** (`.md`) — The actual document AI agents read during tasks. Concise, actionable, optimized for the chosen format.
 
@@ -36,12 +36,12 @@ Without it, you either re-explain a document's purpose every editing session, or
 
 A typical documentation workflow:
 
-1. **Define** → `/skill:ai-doc meta` captures additional authoring context when useful
-2. **Build** → `/skill:ai-doc build` creates or improves the AiDoc using its format and any meta
-3. **Test** → `/skill:ai-doc debug` reflects on documentation quality after real use
+1. **Define** → `/skill:ai-doc meta` captures additional authoring context (or let `build` run it automatically)
+2. **Build** → `/skill:ai-doc build` creates or improves the AiDoc with a built-in fresh-context review pass
+3. **Review & Test** → `/skill:ai-doc review` critiques docs or metas read-only; `/skill:ai-doc debug` reflects on documentation quality after real use
 4. **Iterate** → `/skill:ai-doc build` again to improve based on findings
 
-Everything runs through `/skill:ai-doc`, followed by what you want: `meta`, `build`, `refine`, `compact`, `stress-test`, `debug`, or `move`.
+Everything runs through `/skill:ai-doc`, followed by what you want: `meta`, `build`, `review`, `refine`, `compact`, `stress-test`, `debug`, or `move`.
 
 ---
 
@@ -50,8 +50,10 @@ Everything runs through `/skill:ai-doc`, followed by what you want: `meta`, `bui
 Creates or improves an **AiDocMetaDoc** — additional context that helps future authors preserve your document's purpose and important boundaries.
 
 **When to use:**
-- Creating document-specific editing context before building an AiDoc
-- Adding a meta to an existing document
+- Creating document-specific editing context before building an AiDoc (especially when you want to shape and approve boundaries first)
+- Adding or revising a meta for an existing document
+
+Before writing, AI checks unresolved purpose, scope, or boundary choices with you (with proposed defaults). After writing, it runs a fresh-context review pass and validates references.
 
 **Example prompt:**
 
@@ -104,13 +106,11 @@ Your considerations directly shape every section of the generated meta file. Her
 
 ## 🔨 `/skill:ai-doc build` — Create or Improve Documentation
 
-Creates or improves an AiDoc using its AiDocFormatDoc and, when present, its AiDocMetaDoc.
+Creates or improves an AiDoc using its AiDocFormatDoc and editing context. If the target has neither a companion meta nor `edit-only-context` frontmatter, `build` creates the companion meta first via `meta` automatically (existing `edit-only-context` targets keep their setup). After drafting or revising, AI runs a fresh-context review pass — continuing the target's meta reviewer when `meta` ran in the same session — and validates links and structure.
 
 **When to use:**
-- After AiDocMetaDoc exists and you're ready to write the AiDoc
+- Creating a new AiDoc (whether or not its companion meta already exists)
 - When an existing AiDoc needs improvements
-
-AI uses the document's available editing context and your request. If neither specifies a format, it asks you to choose one.
 
 **Example prompts:**
 
@@ -127,14 +127,29 @@ Improve existing:
 - The examples section needs updating for the new API
 ```
 
-Create without a meta:
-```
-/skill:ai-doc build Create docs/Code/McpTests.md without a meta
-- Follow AI_DOC_PLUGIN/Formats/CodeDoc/CodeDoc.format.md
-- Describe the MCP test patterns in tests/Services/Ai/Mcp/
+---
+
+## 👀 `/skill:ai-doc review` — Review Without Editing
+
+Critically reviews committed or uncommitted AI-facing docs (one document or a small related set) or companion metas without editing any files, returning concrete, passage-grounded advisory findings or a clean pass.
+
+**When to use:**
+- You want a critical second pair of eyes on a committed or uncommitted doc (or related set) before deciding what to change
+- You want to audit a companion meta against its target, user intent, and enduring boundaries
+
+**Example prompts:**
+
+Review documentation:
+```text
+/skill:ai-doc review docs/Feature/MyFeature.md
 ```
 
-Without a companion or referenced meta, AI records the format in the document's `edit-only-context` frontmatter.
+Review a companion meta (passing `meta <doc>` or the `.meta.md` path):
+```text
+/skill:ai-doc review meta docs/Feature/MyFeature.md
+```
+
+How is this different from `stress-test`? `review` is strictly read-only and works on committed or uncommitted docs and metas; `stress-test` reviews and edits uncommitted AiDoc changes.
 
 ---
 
@@ -167,7 +182,7 @@ Review the reported calls to check that AI understood your intent. This is the f
 
 ## 📉 `/skill:ai-doc compact` — Reduce Reading Effort
 
-Improves an entire document's usefulness and reading cost while preserving what its intended reader needs. Unlike `refine`, it can reconsider organization and move detail into satellites when that improves combined reading and navigation effort.
+Improves an entire document's usefulness and reading cost while preserving what its intended reader needs. Unlike `refine`, it can reconsider organization and move detail into satellites when that improves combined reading and navigation effort. When changes or satellites are produced, AI runs one family-wide fresh-context review across the main doc and satellites before validating.
 
 **When to use:**
 
@@ -282,7 +297,7 @@ See the [available short-name references](skills/ai-doc-ref/help.md).
 
 ### Scenario 1: Creating New Documentation
 
-**Context:** You need to document MCP test patterns.
+**Context:** You need to document MCP test patterns. You can run `meta` first when you want to shape and approve the meta separately (as below), or jump straight to `build` and let it create the meta automatically.
 
 **Step 1: Create AiDocMetaDoc**
 ```
@@ -313,7 +328,7 @@ The AI reads your AiDocMetaDoc, loads all required context, and builds the docum
 - Keep the builder's additional verification responsibilities explicit
 ```
 
-The AI reads the document's meta when present, its format and required sources, then applies improvements while maintaining format compliance.
+The AI reads the document's editing context (meta or `edit-only-context`), its format and required sources, applies improvements, runs a fresh-context review pass, and validates links and structure.
 
 ### Scenario 3: Reorganizing Documentation
 

@@ -58,7 +58,7 @@ Specification for creating and editing [AiDocName](../[AiDocName].md). Defines p
 
 Describe the target's purpose and boundaries, with the target as the subject: "Preserves the rationale future maintainers need," rather than "Preserve the rationale," which instructs the editor. Goals explain what makes the document useful; important constraints include the reasons they matter.
 
-The test is what an editor who has already read the target still could not recover from it alone: audience or environment constraints, the failure mode the document prevents, boundaries with neighboring documents, or why a non-obvious constraint exists. Paraphrasing the target's sections or rules at a higher level of abstraction is still repetition, not editing context; details that would go stale as the target evolves without its purpose changing belong to the target or its sources, not here.
+The test is what an editor who has already read the target still could not recover from it alone: audience or environment constraints, the failure mode the document prevents, boundaries with neighboring documents, or why a non-obvious constraint exists. Paraphrasing the target's sections, rules, or implementation mechanics at a higher level of abstraction is still repetition, not editing context; details that would go stale as the target evolves without its purpose changing belong to the target or its sources, not here.
 
 ### "AiDocFormat" section
 
@@ -135,16 +135,8 @@ Entity-building workflow selects repository creation -> loads this guide with th
 
 ## Validation Rules
 
-- MUST comply with [AiDoc writing principles](../../Theory/AiDocBaseFormat.md)
-- MUST open with clear specification statement
-- MUST describe the target's purpose and responsibilities in the goals section, rather than give instructions to its editor
-- MUST include AiDocFormat section with path to format specification
-- MUST explain what required sources contribute to editing the target and why they matter
-- MUST include typical use context section with both subsections
-- MUST clearly state role during use
-- MUST NOT duplicate general documentation standards
-- MUST provide context that helps an editor judge whether a rewrite preserves the target's purpose and important boundaries, without freezing its current contents
-- MUST distinguish settled authoring constraints from unresolved choices when recording them
-- SHOULD leave document-level decisions and detailed guidance to the target; overlap is justified by explanatory value, not completeness
-- MUST use Markdown links for document references, with required or optional reading expressed by the section or sentence
-- SHOULD include underlying theory ONLY if necessary
+- MUST give future editors context they could not recover from reading the target alone (audience or environment constraints, failure modes prevented, boundaries with neighboring docs, non-obvious rationale) - MUST NOT paraphrase the target or state implementation mechanics as goals
+- MUST protect enduring purpose and boundaries without storing the target's current or prospective contents, steps, or document-level decisions; overlap earns its place only when it explains a boundary
+- MUST describe the target's purpose and constraints with the target as subject rather than giving editing instructions or duplicating general documentation standards
+- MUST limit MUST-read entries to sources required on every edit (leaving conditional context to MAY-read) and explain what editing context each source contributes rather than summarizing it
+- MUST ground typical use context in observed usage or known loading relationships rather than invented prompts or unobserved flows

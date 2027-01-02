@@ -1,27 +1,33 @@
 # Documentation usefulness
 
-## Purpose and reader
+## Reader and arrival context
 
-Spend editorial effort once to make repeated reading easier. Every line costs attention in every task that loads the document; the more tasks load it, the more of them pay for each line.
+Usefulness is defined relative to two concrete baselines: who opens the document and what they are trying to decide or do, and what they already have in context on arrival (prior loaded documents, task inputs, and normal competence) versus what they arrive cold without.
 
-Revise each document around what its intended reader needs to understand and do. Use its purpose, usage context and level of abstraction to judge what belongs. The result should help a fresh reader understand what matters and proceed with less effort.
+Every passage taxes attention on every load; reading frequency and audience determine how strict the bar is. Whether a detail earns its place, is missing, or sits at the right level of abstraction depends on that reader and arrival baseline.
 
-## Content that earns its place
+## Inclusion and ownership
 
-Preserve the map of the system, intent, contracts, constraints and non-obvious facts that support decisions or prevent likely mistakes. Each detail should contribute to the document's purpose and what its reader needs beyond the source code and other available documents.
+A passage earns its place only when that reader will decide or do something differently because it is here, and would lose something concrete without it. Accuracy, general importance, and plausible benefits such as "a builder might need this" do not qualify - nor does inventing another reader or task.
 
-Explain implementation details when understanding them is necessary for that purpose; otherwise leave them in source. Add missing context where its absence makes the document difficult to understand or use.
+In repeated use, reviews have checked accuracy, polished wording, and trimmed repetition while still leaving unnecessary subjects intact. A shorter or cleaner document does not mean inclusion passed this test.
 
-## Reduce the effort of repeated reading
+Underlying knowledge belongs at its owner. When source code or another document owns a rule, a referencing document carries only the local context or consequence its reader needs, linking to full detail only when it supports a distinct task. A document that orients or routes carries ownership and relationships, not a second copy of the rule's detail.
 
-Remove repetition, incidental detail and explanations better owned elsewhere. When a compact explanation is sufficient for the document's purpose and level of abstraction, keep that version locally and link to the fuller treatment elsewhere. Retain enough context for readers to understand the subject and decide when they need the detail.
+## Document lifetime
 
-Weigh editorial effort by how often the text is read and by whom: text loaded on every invocation earns stricter editing than text read only when the document itself is edited.
+Maintained documentation outlives individual tasks and changes. Useful documentation accounts for the current system as a coherent whole rather than accumulating task-specific qualifications, chronology, completion status, temporary coordination, or parallel explanations.
 
-Revise surrounding passages when changes leave the rest of the document inconsistent, including sections untouched by the original edit. When documents are used together, resolve redundant or conflicting explanations with their respective purposes in mind.
+## Right level of detail
 
-Cut substantially where useful while preserving the meaning, intent, contracts and constraints readers rely on. Judge the result by how easily the reader can understand and act, rather than by its length alone. Growth is a cost to justify, not a neutral outcome: a change that leaves a document larger has to buy that size with something the reader would otherwise get wrong or lack. Leave text unchanged when a revision would not measurably reduce the reader's effort; rewording that preserves the same content spends attention without a reader benefit.
+Useful documentation preserves the system map, intent, contracts, constraints, and non-obvious facts that support decisions or prevent likely mistakes. Implementation detail belongs only when this reader needs it beyond source code and other already-available context; added context earns its place by removing an actual obstruction to understanding or use, not for theoretical completeness.
 
-### When to split detail into satellites
+### Satellites
 
-Consider moving secondary or task-specific detail into a satellite document when doing so reduces repeated reading effort. Keep the main document useful on its own at its intended level of abstraction: it should explain the whole subject, support its reader's decisions and make clear when the linked detail is needed. A compact explanation in the main document may overlap with a fuller treatment in the satellite when that overlap preserves understanding. Keep material together when readers routinely need both parts or separating them would fragment understanding. Judge the combined reading and navigation effort, rather than the main document's length alone.
+Splitting secondary or task-specific detail into a satellite improves usefulness only when it reduces combined reading and navigation effort while leaving the main document self-sufficient at its intended level of abstraction (clear on the whole subject and when linked detail is needed). Compact local overlap is valid when it preserves understanding; duplicating full reasoning creates competing explanations. Material readers routinely need together belongs together.
+
+## Reading effort and cost of change
+
+Useful documentation stays internally consistent and agrees with related documents, resolving overlap according to each document's purpose.
+
+Length alone is not the measure, and substantial cuts are valid whenever the intent, contracts, and constraints readers rely on survive. Growth is a cost rather than a neutral outcome: any addition has to pay for itself with something the reader would otherwise lack or get wrong. Leaving text unchanged is the right outcome when rewording would not measurably reduce reader effort.

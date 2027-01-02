@@ -30,7 +30,7 @@ Reuse document content, diffs, meta documents, and editorial criteria already av
 
 For each document, read its AiDocMetaDoc if present. Read its AiDocFormatDoc and all required sources listed in either document. Reuse sufficient, current content already in the session; read what is missing or stale. A missing meta does not block review. When the reviewed document is itself a meta, use the [meta format](../../Formats/MetaDoc/AiDocMetaDoc.format.md) and its target's purpose and use as the review context.
 
-Use the [shared editorial criteria](../build/workflows/on-build-done.md) for the review passes; load them if not already available in context.
+Use the [shared editorial criteria](../review/AiDocSmells.md) for the review passes; load them if not already available in context.
 
 ### Step 3: Stress-test each document
 
@@ -44,7 +44,7 @@ Use the actual document path. Git diff against HEAD includes staged and unstaged
 
 MUST review the changes immediately after the tool result, in their document context, before starting the next pass; do not batch these calls.
 
-Apply the [shared editorial criteria](../build/workflows/on-build-done.md) to concrete passages and their consequences in the document's intended use. Ask what necessary knowledge each passage adds beyond the reader's existing context and required references. A plausible or correct statement can still be redundant. Remove or consolidate passages that add no decision value; correct guidance that would lead the reader astray.
+Apply the [shared editorial criteria](../review/AiDocSmells.md) to concrete passages and their consequences in the document's intended use. Ask what necessary knowledge each passage adds beyond the reader's existing context and required references. A plausible or correct statement can still be redundant. Remove or consolidate passages that add no decision value; correct guidance that would lead the reader astray.
 
 For a meta, apply the format's [goals and principles criterion](../../Formats/MetaDoc/AiDocMetaDoc.format.md#aidocnamemd-goals-and-principles-section) to its contribution to future editing, not just its wording and structure.
 
@@ -54,7 +54,7 @@ Apply justified improvements. A clean result is valid when scrutiny supports it.
 
 MUST begin the collective pass with a separate shell-tool call running `true` and review immediately after the result.
 
-Review the resulting documents together against the [shared editorial criteria](../build/workflows/on-build-done.md), including their boundaries, repetition and reading dependencies. Apply justified improvements and revisit individual documents when findings warrant it.
+Review the resulting documents together against the [shared editorial criteria](../review/AiDocSmells.md), including their boundaries, repetition and reading dependencies. Apply justified improvements and revisit individual documents when findings warrant it.
 
 If this pass changed anything, run one more collective pass, then stop. Surface decisions requiring user input instead of cycling around them; continue independent review work.
 
